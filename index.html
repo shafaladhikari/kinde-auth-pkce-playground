@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kinde SDK: Migration Test Harness</title>
+    <style>
+      body {
+        font-family: monospace;
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 1rem;
+      }
+      #auth-bar {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      section {
+        margin: 0.5rem 0;
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-all;
+        border: 1px solid #999;
+        padding: 0.5rem;
+        margin: 0.25rem 0;
+      }
+      button {
+        margin: 0.25rem;
+        cursor: pointer;
+      }
+      input {
+        margin: 0.25rem;
+      }
+      .log-entry {
+        margin: 2px 0;
+      }
+      .storage-key {
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Kinde SDK: Migration Test</h1>
+    <h2>
+      feat/upgrade-store - main | Storage migration + js-utils export reroute
+    </h2>
+
+    <div id="auth-bar">
+      <span id="auth-status">initialising...</span>
+      <span id="auth-user"></span>
+      <button id="btn-login">login()</button>
+      <button id="btn-register">register()</button>
+      <button id="btn-logout">logout()</button>
+    </div>
+
+    <hr />
+
+    <section>
+      <h3>T1 — Fresh Login <span id="t1-badge">[pending]</span></h3>
+      <p>
+        Click login(), complete auth on Kinde, verify on_redirect_callback fires
+        with a user object.
+      </p>
+      <button id="t1-login">login()</button>
+      <button id="t1-register">register()</button>
+      <pre id="t1-result"></pre>
+
+      <h4>
+        on_redirect_callback log
+        <button id="t1-log-clear">clear both logs</button>
+      </h4>
+      <p>
+        Fires once — on the page load where <code>?code=</code> is in the URL
+        (the Kinde redirect). The consumer's stored <code>app_state</code> is
+        passed as the second argument.
+      </p>
+      <label>
+        <input type="checkbox" id="t1-nav-sim" />
+        simulate consumer navigation in callback (window.location.href = '/')
+      </label>
+      <pre id="t1-callback-log"></pre>
+
+      <h4>on_session_restore_callback log <span id="t1-restore-badge">[pending]</span></h4>
+      <p>
+        Fires on every subsequent authenticated page load where
+        <code>checkAuth()</code> silently restores the session from the refresh
+        token (no <code>?code=</code> in the URL). appState contains
+        <code>{kindeOriginUrl, kinde: {event: 'session_restore'}}</code> — not
+        the consumer's original <code>app_state</code>. This is the dedicated
+        callback introduced to replace the old double-fire behaviour.
+      </p>
+      <pre id="t1-restore-result"></pre>
+      <pre id="t1-restore-log"></pre>
+    </section>
+
+    <hr />
+
+    <section>
+      <h3>
+        T2 — Session Persistence (page refresh)
+        <span id="t2-badge">[pending]</span>
+      </h3>
+      <p>
+        After login, reload the page. isAuthenticated() must return true and
+        user must be available.
+      </p>
+      <button id="t2-refresh">window.location.reload()</button>
+      <button id="t2-check">isAuthenticated() now</button>
+      <pre id="t2-result"></pre>
+
+      <h4>Migration simulation (fixed)</h4>
+      <p>
+        Simulates a user who was logged in with the old SDK (which stored the
+        refresh token as <code>kinde_refresh_token</code>). Copies the current
+        refresh token to the old key and deletes the new one, then reload to
+        verify the new SDK automatically migrates it.
+        <code>migrateLegacyRefreshTokenKey()</code> runs before
+        <code>checkAuth()</code> on every init and copies
+        <code>kinde_refresh_token → kinde_refreshToken0</code>, so the session
+        is recovered transparently. Expected result after reload:
+        <b>authenticated</b>.
+      </p>
+      <button id="t2-sim-old">simulate old SDK storage</button>
+      <button id="t2-sim-reset">restore new SDK storage</button>
+      <pre id="t2-sim-result"></pre>
+    </section>
+
+    <hr />
+
+    <section>
+      <h3>
+        T3 — Logout clears all storage <span id="t3-badge">[pending]</span>
+      </h3>
+      <p>
+        logout() must clear tokens from both the in-memory store and
+        localStorage. isAuthenticated() returns false after.
+      </p>
+      <button id="t3-logout">logout()</button>
+      <button id="t3-check">check storage now</button>
+      <pre id="t3-result"></pre>
+    </section>
+
+    <hr />
+
+    <section>
+      <h3>
+        T4 — getClaim / getPermissions <span id="t4-badge">[pending]</span>
+      </h3>
+      <p>
+        Reads claims from the access token via js-utils. Requires being logged
+        in.
+      </p>
+      <button id="t4-run">run checks</button>
+      <pre id="t4-result"></pre>
+    </section>
+
+    <hr />
+
+    <section>
+      <h3>
+        T5 — getAccessToken / getIdToken <span id="t5-badge">[pending]</span>
+      </h3>
+      <p>
+        Validates dual-storage read: tries StorageKeys path then falls back to
+        legacy storageMap path.
+      </p>
+      <button id="t5-run">run checks</button>
+      <pre id="t5-result"></pre>
+    </section>
+
+    <hr />
+
+    <!-- T6: Portal -->
+    <section>
+      <h3>T6 — portal() <span id="t7-badge">[pending]</span></h3>
+      <p>
+        Generates a signed portal URL using the access token. Must be logged in.
+        Should redirect to Kinde user portal.
+      </p>
+      <button id="t7-run">portal()</button>
+      <pre id="t7-result"></pre>
+    </section>
+
+    <hr />
+
+    <!-- Storage Inspector -->
+    <section>
+      <h3>Storage Inspector <button id="storage-refresh">refresh</button></h3>
+      <b>localStorage (Kinde keys)</b>
+      <pre id="storage-local"></pre>
+      <b>sessionStorage (Kinde keys)</b>
+      <pre id="storage-session"></pre>
+    </section>
+
+    <hr />
+
+    <!-- Event Log -->
+    <section>
+      <h3>Event Log <button id="log-clear">clear</button></h3>
+      <div id="log-entries"></div>
+    </section>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
